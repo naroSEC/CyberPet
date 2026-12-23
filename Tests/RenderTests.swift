@@ -1,0 +1,60 @@
+import Foundation
+import CoreGraphics
+
+@main
+enum RenderTests {
+    static func main() {
+        let screen = CGRect(x: 0, y: 0, width: 1500, height: 900)
+        var stills = Set<Data>()
+        for pet in PetCharacter.allCases {
+            for theme in DeskTheme.allCases {
+                let cache = SpriteCache(scale: 264 / 420, theme: theme, character: pet)
+                let label = "\(pet) / \(theme)"
+                let idle = pixels(cache.render(.init()), label)
+                precondition(stills.insert(idle).inserted, "Duplicate character or palette: \(label)")
+
+                // Exercise each input separately, with breathing and time held fixed.
+                let key = KeyCap.all[30]
+                var typing = PetPose(keyIndex: 30, tap: 1)
+                typing.key = CGPoint(x: key.rect.midX, y: key.rect.midY)
+                typing.chiKey = CGPoint(x: key.chiikawaRect.midX, y: key.chiikawaRect.midY)
+                let poses: [PetPose] = [
+                    .init(gaze: CGPoint(x: -1, y: 1)),
+                    .init(mouse: CGPoint(x: 1, y: -1)), typing,
+                    .init(left: 1), .init(right: 1), .init(roll: 1),
+                    .init(delight: 1), .init(sleep: 1)
+                ]
+                for pose in poses {
+                    precondition(pixels(cache.render(pose), label) != idle, "No reaction: \(label), \(pose)")
+                }
+
+                var motion = PetMotion()
+                for i in 0..<360 {
+                    if i == 284 { motion.pat() }
+                    motion.advance(dt: 1/60, input: PreviewSequence.input(frame: i, in: screen), screen: screen)
+                    if i % 8 == 0 {
+                        _ = pixels(cache.render(motion.pose), "\(label), frame \(i)")
+                    }
+                }
+                if pet == .puppy { precondition(cache.images.count == 6) }
+            }
+        }
+        print("Render tests passed")
+    }
+
+    static func pixels(_ frame: CGImage, _ label: String) -> Data {
+        precondition(frame.width == 264 && frame.height == 217 && frame.bitsPerPixel == 32)
+        let bytes = frame.dataProvider!.data! as Data
+        bytes.withUnsafeBytes { (data: UnsafeRawBufferPointer) in
+            func alpha(_ x: Int, _ y: Int) -> UInt8 { data[y * frame.bytesPerRow + 4 * x + 3] }
+            precondition(alpha(frame.width / 2, frame.height / 2) == 255, "Empty center: \(label)")
+            for x in 0..<frame.width {
+                precondition(alpha(x, 0) < 8 && alpha(x, frame.height - 1) < 8, "Clipped vertically: \(label)")
+            }
+            for y in 0..<frame.height {
+                precondition(alpha(0, y) < 8 && alpha(frame.width - 1, y) < 8, "Clipped horizontally: \(label)")
+            }
+        }
+        return bytes
+    }
+}
