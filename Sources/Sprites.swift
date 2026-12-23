@@ -4,7 +4,7 @@ import Foundation
 /// Keep only one scale and palette resident. The moving joints, gaze, eyelids
 /// and expressions are posed live. Large, unchanging fills are drawn once.
 final class SpriteCache {
-    enum Part { case desk, head, ear, fruit, eye, drink, accessories, pouch, star, camera }
+    enum Part { case desk, head, ear, fruit, eye, drink, accessories, pouch, star, camera, guitar }
     let scale: CGFloat
     let theme: DeskTheme
     let character: PetCharacter

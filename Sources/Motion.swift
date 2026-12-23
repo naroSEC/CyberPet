@@ -120,11 +120,14 @@ struct PetPose {
     var surprise: CGFloat = 0
     var shades: CGFloat = 0
     var scrollReaction: CGFloat = 0
+    var scrollAge: CGFloat = 0
+    static let strumDuration: CGFloat = 1.05
+    var strumming: Bool { scrollReaction > 0 && scrollAge < Self.strumDuration }
     var click: CGFloat { max(left, right) }
     var breath: CGFloat { sin(time * 2.45) * (1.8 + 1.3 * sleep) }
 }
 
-private func ease(_ value: CGFloat) -> CGFloat {
+func ease(_ value: CGFloat) -> CGFloat {
     let t = min(1, max(0, value))
     return t * t * (3 - 2 * t)
 }
@@ -152,6 +155,8 @@ struct PetMotion {
 
     // Keep the expression visible after the much briefer movement of the paw.
     mutating func scroll() {
+        // Trackpad events arrive in bursts. Finish a stroke before starting another.
+        if scrollTime == 0 || pose.scrollAge >= PetPose.strumDuration { pose.scrollAge = 0 }
         scrollTime = 1.15
         rollTime = 0.25
         quietTime = 0
@@ -212,6 +217,7 @@ struct PetMotion {
         rightTime = input.rightClicks > 0 || input.rightDown ? 0.17 : max(0, rightTime - step)
         rollTime = input.otherClicks > 0 || input.otherDown ? 0.25 : max(0, rollTime - step)
         scrollTime = max(0, scrollTime - step)
+        pose.scrollAge = scrollTime > 0 ? pose.scrollAge + step : 0
         if input.scrollEvents > 0 { scroll() }
         if input.keyPresses > 0 { scrollTime = min(scrollTime, 0.22) }
         pose.scrollReaction = ease(scrollTime / 0.26)
@@ -279,11 +285,13 @@ enum PreviewSequence {
         if frame == 317 && character == .usagi { motion.pat(sunglasses: true) }
     }
 
-    static func input(frame: Int, in screen: CGRect) -> InputSample {
+    static func input(frame: Int, in screen: CGRect, character: PetCharacter) -> InputSample {
         let t = CGFloat(frame) / 60
         let pointer = CGPoint(x: screen.midX + screen.width * 0.44 * sin(t * 2.35),
                               y: screen.midY + screen.height * 0.39 * cos(t * 3.1))
-        let typing = (0.45...2.4).contains(t) || (3.7...4.7).contains(t)
+        // Let Hachiware finish the full strum before returning to the keyboard.
+        let resume: CGFloat = character == .hachiware ? 3.25 + PetPose.strumDuration : 3.7
+        let typing = (0.45...2.4).contains(t) || (resume...4.7).contains(t)
         return InputSample(pointer: pointer, keyPresses: typing && frame % 8 == 0 ? 1 : 0,
                            scrollEvents: (3.25...3.55).contains(t) ? 1 : 0,
                            leftDown: (2.65...2.86).contains(t), rightDown: (2.98...3.1).contains(t))

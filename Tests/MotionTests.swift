@@ -61,10 +61,22 @@ enum MotionTests {
         tick(neutral, frames: 35)
         precondition(motion.pose.scrollReaction == 1 && motion.pose.roll == 0)
         tick(neutral, frames: 42)
-        precondition(motion.pose.scrollReaction == 0)
+        precondition(motion.pose.scrollReaction == 0 && motion.pose.scrollAge == 0)
+
+        // Repeated trackpad samples must not keep the strum stuck on frame zero.
+        let scrolling = InputSample(pointer: center, scrollEvents: 1)
+        tick(scrolling, frames: 21)
+        precondition(motion.pose.strumming && motion.pose.scrollAge > 0.3)
+        tick(scrolling, frames: 48)
+        precondition(motion.pose.strumming && motion.pose.scrollAge < 0.15)
+        tick(neutral, frames: 75)
+        precondition(!motion.pose.strumming)
+        motion.scroll()
+        tick(neutral, frames: 18)
+        precondition(motion.pose.strumming && abs(motion.pose.scrollAge - 0.3) < 0.01)
         motion.pat(sunglasses: true)
         tick(neutral, frames: 12)
-        precondition(motion.pose.shades == 1 && motion.pose.delight == 0)
+        precondition(motion.pose.shades == 1 && motion.pose.delight == 0 && !motion.pose.strumming)
         tick(neutral, frames: 175)
         precondition(motion.pose.shades == 0)
         precondition(PetCharacter(rawValue: 0) == .chiikawa && PetCharacter(rawValue: 1) == .puppy)
@@ -80,7 +92,7 @@ enum MotionTests {
         var strokes = Set<Int>()
         var seenLeft = false, seenRight = false, seenWheel = false
         for i in 0..<360 {
-            let input = PreviewSequence.input(frame: i, in: screen)
+            let input = PreviewSequence.input(frame: i, in: screen, character: .hachiware)
             preview.advance(dt: 1/60, input: input, screen: screen)
             let pose = preview.pose
             if let key = pose.keyIndex { strokes.insert(key) }

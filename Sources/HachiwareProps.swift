@@ -13,8 +13,6 @@ extension PetArt {
         stroke(Line(76.5,181).q(79,178,82.4,180.1).q(85,181,87,180),ink,2.7)
         dot(94,181.2,1.9,1.45,ink)
         stroke(Line(98.4,188).q(105,188.4,101.6,195.3),ink,1.9)
-
-        hachiwareGuitar()
     }
 
     private func hachiwareFork() {
@@ -44,7 +42,7 @@ extension PetArt {
         paint(fork,blue,steel,3.8)
     }
 
-    private func hachiwareGuitar() {
+    func hachiwareGuitar() {
         // Six short tuning pegs project beyond the headstock.
         for peg in [
             Line(358.5,104.6).l(354,102),
@@ -64,9 +62,6 @@ extension PetArt {
         paint(guitar,0xE2A059,ink,2.7)
         stroke(Line(365.6,108).l(362.9,117.7),ink,2.6)
         stroke(Line(372,110.5).l(369,118.6),ink,2.6)
-        stroke(Line(347,164.6).l(335,205),ink,2.5)
-        stroke(Line(353.1,166.1).l(341,205),ink,2.5)
-        stroke(Line(359,168.4).l(347.5,205),ink,2.5)
 
         let ribbon = 0x76ADD8
         let leftTail = Line(357.8,139).q(347,148,341.4,159.9)

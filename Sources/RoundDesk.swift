@@ -64,7 +64,7 @@ extension PetArt {
         }
     }
 
-    func deskHands(fur pawColor: Int) {
+    func deskHands(fur pawColor: Int, pawOffset: CGPoint = .zero) {
         let dx = p.mouse.x*14, dy = p.mouse.y*8
         let mouseX = 91 + dx, mouseY = 238 + dy + p.click*2.2
         group {
@@ -102,7 +102,8 @@ extension PetArt {
             let key = KeyCap.all[index].facingRect
             shape(rounded(key.insetBy(dx:-1,dy:0),2),0xFFE89A,palette.dark,1.9)
         }
-        let x = p.facingKey.x, y = p.facingKey.y - p.tap*9
+        let x = p.facingKey.x + pawOffset.x * (1-p.tap)
+        let y = p.facingKey.y - p.tap*9 + pawOffset.y * (1-p.tap)
         let lean = min(1,max(0,(y-189)/22))
         let shoulder = CGPoint(x:309 + p.gaze.x*2 - max(0,301-x)*0.22, y:194+p.breath+3*p.sleep)
         let bend = CGPoint(x:shoulder.x+1 - max(0,shoulder.x-x)*0.21, y:(shoulder.y+y)/2+lean*11)

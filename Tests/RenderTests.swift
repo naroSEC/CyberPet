@@ -12,6 +12,8 @@ enum RenderTests {
         typing.facingKey = CGPoint(x: key.facingRect.midX, y: key.facingRect.midY)
         var rapid = typing
         rapid.effort = 1
+        let strum = PetPose(roll: 1, scrollReaction: 1, scrollAge: 0.32)
+        let later = PetPose(roll: 1, scrollReaction: 1, scrollAge: 0.65)
         for pet in PetCharacter.allCases {
             // At the smallest size even a single clipped pixel can flatten an ear.
             let small = SpriteCache(scale: 168 / pet.canvasSize.width, theme: .apricot, character: pet)
@@ -63,9 +65,19 @@ enum RenderTests {
                 }
 
                 if pet == .hachiware {
-                    // Keep the mouse and paw identical so only the tear can change the cheek.
+                    // Hold the mouse wheel still across comparisons to isolate the guitar reaction.
+                    let rolling = PetPose(roll: 1)
                     func cheek(_ pose: PetPose) -> Data { region(pose, x: 115..<205, y: 144..<207) }
-                    precondition(cheek(.init(roll: 1)) != cheek(.init(roll: 1, scrollReaction: 1)), label)
+                    func notes(_ pose: PetPose) -> Data { region(pose, x: 315..<410, y: 15..<110) }
+                    func guitar(_ pose: PetPose) -> Data { region(pose, x: 305..<396, y: 160..<219) }
+                    precondition(Set([rolling, strum, later].map(cheek)).count == 1, "Tear on cheek: \(label)")
+                    precondition(Set([rolling, strum, later].map(notes)).count == 3, "Missing moving notes: \(label)")
+                    precondition(guitar(rolling) != guitar(strum), "Missing strum: \(label)")
+                    var interrupted = typing
+                    interrupted.scrollReaction = 1
+                    interrupted.scrollAge = strum.scrollAge
+                    func keyboard(_ pose: PetPose) -> Data { region(pose, x: 125..<375, y: 240..<314) }
+                    precondition(keyboard(typing) == keyboard(interrupted), "Missed key during strum: \(label)")
                     func face(_ pose: PetPose) -> Data { region(pose, x: 135..<305, y: 94..<184) }
                     precondition(face(typing) != face(rapid), label)
                 } else if pet == .usagi {
@@ -93,6 +105,16 @@ enum RenderTests {
                         let time: CGFloat = (x > 0 ? 9 : 11) * .pi / 16
                         render(.init(time: time, gaze: corner, eyes: corner, mouse: corner, delight: 1), "pat \(corner)")
                         render(.init(time: time, gaze: corner, eyes: corner, mouse: corner, surprise: 1), "wake \(corner)")
+                        if pet == .hachiware {
+                            for var pose in [strum, later] {
+                                pose.time = time
+                                pose.gaze = corner
+                                pose.eyes = corner
+                                pose.mouse = corner
+                                render(pose, "strum \(corner)")
+                                if theme == .apricot { _ = pixels(small.render(pose), "small strum \(corner)") }
+                            }
+                        }
                     }
                 }
 
@@ -110,7 +132,8 @@ enum RenderTests {
                 var previewedScroll = false
                 for i in 0..<360 {
                     PreviewSequence.gestures(frame: i, character: pet, motion: &motion)
-                    motion.advance(dt: 1/60, input: PreviewSequence.input(frame: i, in: screen), screen: screen)
+                    let sample = PreviewSequence.input(frame: i, in: screen, character: pet)
+                    motion.advance(dt: 1/60, input: sample, screen: screen)
                     if i % 8 == 0 {
                         render(motion.pose, "frame \(i)")
                         if motion.pose.scrollReaction > 0.5 { previewedScroll = true }

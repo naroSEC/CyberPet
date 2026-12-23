@@ -77,7 +77,7 @@ enum Render {
                     save(frame(width: 420, character: character, pose: .init(sleep: 0.5)), prefix + "doze")
                 }
                 if character == .usagi || character == .hachiware {
-                    save(frame(width: 420, character: character, pose: .init(roll: 1, scrollReaction: 1)), prefix + "scroll")
+                    save(frame(width: 420, character: character, pose: .init(roll: 1, scrollReaction: 1, scrollAge: 0.36)), prefix + "scroll")
                 }
             }
         default:
@@ -90,7 +90,7 @@ enum Render {
             let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
             for i in 0..<360 {
                 PreviewSequence.gestures(frame: i, character: character, motion: &motion)
-                let input = PreviewSequence.input(frame: i, in: screen)
+                let input = PreviewSequence.input(frame: i, in: screen, character: character)
                 motion.advance(dt: 1/60, input: input, screen: screen)
                 if i % 2 == 0 {
                     autoreleasepool {

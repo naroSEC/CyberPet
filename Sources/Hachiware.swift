@@ -7,28 +7,31 @@ extension PetArt {
 
     func drawHachiware() {
         g.translateBy(x: 0, y: character.headroom)
-        sprite(.accessories, CGRect(x: 6, y: 90, width: 386, height: 128)) { $0.hachiwareAccessories() }
+        let strum = GuitarStrum(p)
+        sprite(.accessories, CGRect(x: 6, y: 90, width: 132, height: 128)) { $0.hachiwareAccessories() }
+        drawGuitar(strum)
         // The shoulders stay behind the paws even when the chin lifts or tilts away.
         let shoulders = Line(121,207).c(121,167,169,149,215,149)
             .c(277,149,311,167,312,207).z()
         paint(shoulders,snow,ink,4.6)
-        hachiwareHead()
+        hachiwareHead(singing: strum.singing)
         sprite(.desk, CGRect(x: 8, y: 190, width: 402, height: 146)) { $0.hachiwareDesk() }
         group {
             // Move the keyboard and paws together on the wider, straight-edged desk.
             g.translateBy(x: 7, y: 1)
-            deskHands(fur: snow)
+            deskHands(fur: snow, pawOffset: strum.paw)
         }
         sprite(.camera, CGRect(x: 26, y: 249, width: 76, height: 60)) { $0.hachiwareCamera() }
         hachiwareReactions()
+        if p.strumming { drawMusicNotes() }
     }
 
-    private func hachiwareHead() {
+    private func hachiwareHead(singing: CGFloat = 0) {
         group {
             let bounce = p.breath + p.tap*3.6 + p.click*1.8 + p.sleep*10 - p.delight*3 - p.surprise*4
             turnHead(around: CGPoint(x: 215, y: 191), bounce: bounce)
             // The tips flex independently while the roots stay attached to the cheeks.
-            let fold = p.sleep * 10 + p.tap * 2.4
+            let fold = p.sleep * 10 + p.tap * 2.4 + singing * 3
             let flick = p.delight * sin(p.time * 9) + p.surprise
             let left = 149 + 5*p.gaze.x - 0.45*fold - 3*flick
             let right = 284 + 5*p.gaze.x + 0.45*fold + 3*flick
@@ -46,25 +49,25 @@ extension PetArt {
                 .c(93,92.5,106,68,129.5,52.5).z()
             paint(outline,snow)
             clip(outline.path) {
-                hachiwareMarking()
+                hachiwareMarking(singing: singing)
             }
             stroke(outline,ink,5.4)
             group {
                 turnFace(around: CGPoint(x: 221, y: 107))
-                hachiwareFace()
+                hachiwareFace(singing: singing)
             }
         }
     }
 
     // The white peak follows the face as it turns. The outer ends meet the ear roots.
-    private func hachiwareMarking() {
+    private func hachiwareMarking(singing: CGFloat) {
         let mid = 218 + 12*p.gaze.x
-        let y = 48 + 9*p.gaze.y - 10*p.surprise
+        let y = 48 + 9*p.gaze.y - 10*p.surprise - 4*singing
         let happy = p.delight
         let sleepy = p.sleep
-        let dip = 21 - 5*happy - 22*sleepy - 7*p.surprise
-        let peakWidth = 28 - 25*happy
-        let pitch = min(0, p.gaze.y) * 10
+        let dip = 21 - 5*happy - 22*sleepy - 7*p.surprise - 21*singing
+        let peakWidth = 28 - 25*happy + 13*singing
+        let pitch = min(0, p.gaze.y) * 10 - 17*singing
         let width = 4.5*happy
         let fringe = Line(118,58)
             .c(142,68-6*happy+pitch,mid-peakWidth,y+dip,mid-width,y+13*happy)
@@ -79,10 +82,10 @@ extension PetArt {
         stroke(fringe,ink,4.5)
     }
 
-    private func hachiwareFace() {
+    private func hachiwareFace(singing: CGFloat) {
         let happy = p.delight > 0.25
         let drowsy = p.sleep > 0.48
-        let focused = p.effort > 0.54 && !happy && !drowsy && p.scrollReaction < 0.15
+        let focused = p.effort > 0.54 && !happy && !drowsy && singing < 0.15
         for side: CGFloat in [-1,1] {
             let x: CGFloat = side < 0 ? 181.8 : 259.6
             let y: CGFloat = side < 0 ? 106.2 : 107.8
@@ -133,7 +136,7 @@ extension PetArt {
                 stroke(Line(-4,-9).l(-6,-13),ink,2.4)
                 stroke(Line(4,-9).l(6,-13),ink,2.4)
             } else {
-                let open = happy || p.left > 0.25 || (p.effort > 0.14 && p.scrollReaction < 0.15)
+                let open = happy || p.left > 0.25 || p.effort > 0.14 || singing > 0.2
                 if open {
                     let mouth = Line(-8,6).c(-7.3,29,7.5,29,8,6).z()
                     paint(mouth,0xFFACBA,ink,3.6)
@@ -145,17 +148,6 @@ extension PetArt {
                 stroke(Line(-4.7,chin-0.5).q(0,chin+2.6,4.5,chin-0.5),ink,3.3)
             }
         }
-        if p.scrollReaction > 0 && !drowsy && !happy {
-            group {
-                g.setAlpha(p.scrollReaction)
-                g.translateBy(x: 176 + p.eyes.x*3.5, y: 122 + p.eyes.y*3 + 7*(1-p.scrollReaction))
-                g.scaleBy(x: 1, y: 1-0.2*p.roll)
-                let tear = Line(2,0).c(-3,8,-14,19,-14,28).c(-14,41,2,42,4,30)
-                    .q(6,14,2,0).z()
-                paint(tear,0x99E1F7,ink,3.3)
-                stroke(Line(-6,20).q(-10,25,-9,29),0xF4FEFF,2.8)
-            }
-        }
     }
 
     private func hachiwareReactions() {
@@ -165,11 +157,13 @@ extension PetArt {
             group {
                 g.setAlpha(p.delight)
                 heart(78,48+4*sin(p.time*6),25,0xFFA7B8,outline:ink)
-                heart(348,34+6*cos(p.time*5),19,0xFFBDCA,outline:ink)
                 pastelShine(53,79,9,0xFFE88C,0xDC9E52)
-                pastelShine(369,66,10,0xBCEBFF,0x669ED2)
+                if !p.strumming {
+                    heart(348,34+6*cos(p.time*5),19,0xFFBDCA,outline:ink)
+                    pastelShine(369,66,10,0xBCEBFF,0x669ED2)
+                }
             }
-        } else if p.surprise > 0 || (p.effort > 0.54 && p.scrollReaction < 0.15) {
+        } else if !p.strumming && (p.surprise > 0 || p.effort > 0.54) {
             group {
                 g.setAlpha(max(p.surprise,min(1,(p.effort-0.54)*8)))
                 let pulse = 2*sin(p.time*23)
