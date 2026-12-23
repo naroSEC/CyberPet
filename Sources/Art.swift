@@ -22,6 +22,10 @@ final class Line {
 struct Palette {
     let top, edge, base, accent, light, dark: Int
     init(_ theme: DeskTheme, _ character: PetCharacter) {
+        if character == .hachiware && theme == .apricot {
+            (top, edge, base, accent, light, dark) = (0xE1D4C2,0x709EBE,0x978975,0x4BA5E9,0xA3C8E6,0x23689E)
+            return
+        }
         if character == .usagi && theme == .apricot {
             (top, edge, base, accent, light, dark) = (0xFFCB94,0xC47A39,0xBE7758,0xFFAA47,0xFFDBAE,0xCF6717)
             return
@@ -169,6 +173,7 @@ final class PetArt {
         defer { g.restoreGState() }
         if character == .usagi { drawUsagi(); return }
         if character == .chiikawa { drawChiikawa(); return }
+        if character == .hachiware { drawHachiware(); return }
         // Headroom for the tilting leaf during a happy bounce.
         g.translateBy(x: 3, y: 6)
         g.scaleBy(x: 0.986, y: 0.986)
@@ -184,6 +189,7 @@ final class PetArt {
     func drawIcon() {
         if character == .usagi { drawUsagiIcon(); return }
         if character == .chiikawa { drawChiikawaIcon(); return }
+        if character == .hachiware { drawHachiwareIcon(); return }
         let tile = rounded(CGRect(x: 27, y: 27, width: 366, height: 366), 86)
         group {
             g.setShadow(offset: .init(width: 0, height: -5), blur: 9, color: color(0x553323).copy(alpha: 0.3))

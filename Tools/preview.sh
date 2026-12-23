@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if [[ $# -gt 1 || ( $# -eq 1 && "$1" != usagi ) ]]; then
-    echo "사용법  ./Tools/preview.sh [usagi]" >&2
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != usagi && "$1" != hachiware ) ]]; then
+    echo "사용법  ./Tools/preview.sh [usagi|hachiware]" >&2
     exit 2
 fi
 if [[ ! -x .build/render ]]; then
@@ -29,6 +29,11 @@ if [[ $# -eq 0 ]]; then
     make_gif frames Chiikawa
     make_gif puppy-frames Gyulmeong
 fi
-make_gif usagi-frames Usagi
+if [[ $# -eq 0 || "$1" == usagi ]]; then
+    make_gif usagi-frames Usagi
+fi
+if [[ $# -eq 0 || "$1" == hachiware ]]; then
+    make_gif hachiware-frames Hachiware
+fi
 mkdir -p Preview
 mv "$work"/*.gif Preview/

@@ -8,7 +8,7 @@ extension PetArt {
     func drawUsagi() {
         // Leave the two desks at the same height above the bottom edge.
         // Usagi's ears occupy the extra space above the shared work surface.
-        g.translateBy(x: 0, y: 57)
+        g.translateBy(x: 0, y: character.headroom)
         sprite(.accessories, CGRect(x: 19, y: 101, width: 389, height: 138)) { $0.usagiAccessories() }
         usagiHead()
         sprite(.desk, CGRect(x: 3, y: 184, width: 415, height: 156)) { $0.roundDesk() }
@@ -101,7 +101,7 @@ extension PetArt {
         let smile = p.delight > 0.28
         let drowsy = p.sleep > 0.48
         let dazed = flush > 0.58 || p.surprise > 0.32
-        let open = smile || p.left > 0.2 || p.roundGlasses > 0.2 || (p.effort > 0.22 && !dazed)
+        let open = smile || p.left > 0.2 || p.scrollReaction > 0.2 || (p.effort > 0.22 && !dazed)
 
         for side: CGFloat in [-1,1] {
             let x: CGFloat = side < 0 ? 170 : 238.5
@@ -155,12 +155,12 @@ extension PetArt {
             }
         }
         if p.shades > 0 { usagiSunglasses() }
-        else if p.roundGlasses > 0 { usagiGlasses() }
+        else if p.scrollReaction > 0 { usagiGlasses() }
     }
 
     private func usagiGlasses() {
         group {
-            g.setAlpha(p.roundGlasses)
+            g.setAlpha(p.scrollReaction)
             let rose = 0xD48EB3
             let bridge = Line(200,115).q(204.5,112,209,115)
             stroke(bridge,rose,7)
@@ -169,7 +169,7 @@ extension PetArt {
                 // Keep the real eyes visible through the stationary double rim.
                 let lens = oval(x,115,31,31)
                 group {
-                    g.setAlpha(0.2 * p.roundGlasses)
+                    g.setAlpha(0.2 * p.scrollReaction)
                     fade(lens,0xF3ADDE,0xFFF8FF)
                 }
                 shape(lens,nil,rose,9)

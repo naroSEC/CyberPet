@@ -2,7 +2,7 @@ import CoreGraphics
 import CoreText
 import Foundation
 
-// Both round desks use the same key positions, perspective, and paw travel.
+// The round desks and Hachiware's workbench share the same keys and paw travel.
 extension PetArt {
     func roundDesk() {
         let lip = Line(13,254).c(13,173,407,173,407,254)
@@ -19,10 +19,11 @@ extension PetArt {
         facingKeyboard()
     }
 
-    private func facingKeyboard() {
+    func facingKeyboard() {
         let base = Line(146,213).q(148,208,153,208).l(335,208).q(341,208,343,214)
             .l(366,276).q(369,288,361,288).l(126,288).q(118,288,122,277).z()
-        paint(base,character == .usagi ? 0xB88863 : 0xA1879F,ink,2.8)
+        let housing = character == .usagi ? 0xB88863 : 0xA1879F
+        paint(base,character == .hachiware ? palette.dark : housing,ink,2.8)
         let front = Line(147,212).q(148,208,154,208).l(335,208).q(341,208,343,214)
             .l(365,276).q(367,282,361,282).l(126,282).q(120,282,123,275).z()
         paint(front,0xF5EAF1,ink,1.8)
@@ -109,8 +110,12 @@ extension PetArt {
         // forearm clears the rim and the fingertip lands on the chosen key.
         group {
             let drop = 145 * lean
-            let mask = Line(0,0).l(420,0).l(407,255+drop)
-                .c(408,217+drop,326,189+drop,207,189+drop).l(0,189+drop).z()
+            let mask = Line(0,0).l(420,0)
+            if character == .hachiware {
+                mask.l(420,195+drop).l(0,195+drop).z()
+            } else {
+                mask.l(407,255+drop).c(408,217+drop,326,189+drop,207,189+drop).l(0,189+drop).z()
+            }
             clip(mask.path) {
                 let reach = Line(shoulder.x+3*(1-lean),shoulder.y+10*(1-lean)).q(bend.x,bend.y,x,y)
                 stroke(reach,ink,28.1); stroke(reach,pawColor,18.9)

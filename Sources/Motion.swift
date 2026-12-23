@@ -7,24 +7,35 @@ enum DeskTheme: Int, CaseIterable {
 
 enum PetCharacter: Int, CaseIterable {
     // The saved IDs are independent of menu order.
-    case chiikawa = 0, usagi = 2, puppy = 1
+    case chiikawa = 0, hachiware = 3, usagi = 2, puppy = 1
 
     var name: String {
         switch self {
         case .chiikawa: return "치이카와"
+        case .hachiware: return "하치와레"
         case .usagi: return "우사기"
         case .puppy: return "귤멍이"
         }
     }
 
-    var canvasSize: CGSize { CGSize(width: 420, height: self == .usagi ? 402 : 345) }
+    // Leave the keyboard at the same height when switching characters.
+    var headroom: CGFloat {
+        switch self {
+        case .chiikawa, .puppy: return 0
+        case .hachiware: return 24
+        case .usagi: return 57
+        }
+    }
+
+    var canvasSize: CGSize { CGSize(width: 420, height: 345 + headroom) }
 
     // Neutral eye midpoint in the artwork, converted to AppKit screen coordinates.
     func eyePosition(in frame: CGRect) -> CGPoint {
         let eyes: CGPoint
         switch self {
         case .chiikawa: eyes = CGPoint(x: 219, y: 113)
-        case .usagi: eyes = CGPoint(x: 204, y: 172)
+        case .hachiware: eyes = CGPoint(x: 221, y: 107 + headroom)
+        case .usagi: eyes = CGPoint(x: 204, y: 115 + headroom)
         case .puppy: eyes = CGPoint(x: 210, y: 144)
         }
         return CGPoint(x: frame.minX + eyes.x * frame.width / canvasSize.width,
@@ -35,6 +46,7 @@ enum PetCharacter: Int, CaseIterable {
         guard theme == .apricot else { return theme.name }
         switch self {
         case .chiikawa: return "딸기 우유"
+        case .hachiware: return "하늘 소다"
         case .usagi: return "오렌지 셔벗"
         case .puppy: return theme.name
         }
@@ -47,8 +59,8 @@ struct KeyCap {
     let row: Int
     let column: Int
 
-    // The round desks face the character. Reverse both axes and allow the
-    // front edge to widen in perspective, preserving each physical key.
+    // For keyboards facing the character, reverse both axes and widen
+    // the front edge in perspective, preserving each physical key.
     var facingRect: CGRect {
         let depth = CGFloat(4 - row)
         let scale = (188 + depth * 10.6) / (198 + CGFloat(row) * 4.5)
@@ -107,7 +119,7 @@ struct PetPose {
     var sleep: CGFloat = 0
     var surprise: CGFloat = 0
     var shades: CGFloat = 0
-    var roundGlasses: CGFloat = 0
+    var scrollReaction: CGFloat = 0
     var click: CGFloat { max(left, right) }
     var breath: CGFloat { sin(time * 2.45) * (1.8 + 1.3 * sleep) }
 }
@@ -136,17 +148,17 @@ struct PetMotion {
     private var smileTime: CGFloat = 0
     private var surpriseTime: CGFloat = 0
     private var shadesTime: CGFloat = 0
-    private var glassesTime: CGFloat = 0
+    private var scrollTime: CGFloat = 0
 
-    // A single wheel notch keeps the glasses visible after the paw settles.
+    // Keep the expression visible after the much briefer movement of the paw.
     mutating func scroll() {
-        glassesTime = 1.15
+        scrollTime = 1.15
         rollTime = 0.25
         quietTime = 0
     }
 
     mutating func pat(sunglasses: Bool = false) {
-        glassesTime = 0
+        scrollTime = 0
         shadesTime = sunglasses ? 2.8 : 0
         smileTime = sunglasses ? 0 : 1.45
         quietTime = 0
@@ -199,10 +211,10 @@ struct PetMotion {
         leftTime = input.leftClicks > 0 || input.leftDown ? 0.16 : max(0, leftTime - step)
         rightTime = input.rightClicks > 0 || input.rightDown ? 0.17 : max(0, rightTime - step)
         rollTime = input.otherClicks > 0 || input.otherDown ? 0.25 : max(0, rollTime - step)
-        glassesTime = max(0, glassesTime - step)
+        scrollTime = max(0, scrollTime - step)
         if input.scrollEvents > 0 { scroll() }
-        if input.keyPresses > 0 { glassesTime = min(glassesTime, 0.22) }
-        pose.roundGlasses = ease(glassesTime / 0.26)
+        if input.keyPresses > 0 { scrollTime = min(scrollTime, 0.22) }
+        pose.scrollReaction = ease(scrollTime / 0.26)
         pose.left = ease(leftTime / 0.11)
         pose.right = ease(rightTime / 0.11)
         pose.roll = ease(rollTime / 0.17)

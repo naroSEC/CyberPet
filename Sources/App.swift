@@ -17,6 +17,7 @@ private extension PetCharacter {
     var themePreference: String {
         switch self {
         case .chiikawa: return "theme.chiikawa"
+        case .hachiware: return "theme.hachiware"
         case .usagi: return "theme.usagi"
         case .puppy: return "theme" // Preserve the original desk color from v1.0.
         }
@@ -225,8 +226,9 @@ final class PetController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let lastBlink = motion.pose.blink
         motion.advance(dt: dt, input: sample, screen: display.frame, face: face,
                        faceScreen: panel.screen?.frame, exactKey: exact)
-        let glasses = view.character == .usagi && (motion.pose.shades > 0 || motion.pose.roundGlasses > 0)
-        let active = motion.quietTime < 0.65 || demoFrame != nil || motion.pose.delight > 0 || glasses
+        let reacting = (view.character == .usagi && motion.pose.shades > 0) ||
+            ((view.character == .usagi || view.character == .hachiware) && motion.pose.scrollReaction > 0)
+        let active = motion.quietTime < 0.65 || demoFrame != nil || motion.pose.delight > 0 || reacting
         let fastMotion = demoFrame != nil || motion.pose.keyIndex != nil || motion.quietTime < 0.2 || (following && active)
         setRate(fastMotion ? 60 : 30)
         // Stay responsive to very short taps, while idle breathing needs fewer redraws.
@@ -390,7 +392,7 @@ extension PetController {
 
         한 번 클릭하면 쓰다듬고, 드래그하면 자리를 옮겨요. 우클릭하거나 메뉴 막대의 발바닥을 누르면 설정이 열려요. 클릭 통과나 커서 따라가기를 켠 동안에는 메뉴 막대를 이용해 주세요.
 
-        ‘캐릭터’에서 함께할 친구를 고르세요. 우사기는 스크롤하면 둥근 분홍 안경을 쓰고, 더블 클릭하면 선글라스를 써요. ‘책상 색상’은 캐릭터마다 따로 기억해요.
+        ‘캐릭터’에서 함께할 친구를 고르세요. 스크롤하면 하치와레는 눈물을 한 방울 흘리고 우사기는 분홍 안경을 써요. 우사기를 더블 클릭하면 선글라스를 써요. ‘책상 색상’은 캐릭터마다 따로 기억해요.
 
         기본 모드에서는 키 입력 횟수만 확인해요. 누른 키 위치까지 보려면 ‘실제 키 위치 표시’를 켜고 시스템 설정의 개인정보 보호 및 보안 → 입력 모니터링에서 허용해 주세요.
         """

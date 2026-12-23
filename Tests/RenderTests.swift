@@ -6,13 +6,22 @@ enum RenderTests {
     static func main() {
         let screen = CGRect(x: 0, y: 0, width: 1500, height: 900)
         var stills = Set<Data>()
+        let key = KeyCap.all[30]
+        var typing = PetPose(keyIndex: 30, tap: 1)
+        typing.key = CGPoint(x: key.rect.midX, y: key.rect.midY)
+        typing.facingKey = CGPoint(x: key.facingRect.midX, y: key.facingRect.midY)
+        var rapid = typing
+        rapid.effort = 1
         for pet in PetCharacter.allCases {
             // At the smallest size even a single clipped pixel can flatten an ear.
             let small = SpriteCache(scale: 168 / pet.canvasSize.width, theme: .apricot, character: pet)
             for x: CGFloat in [-1, 1] {
                 let time: CGFloat = (x > 0 ? 9 : 11) * .pi / 16
-                let pose = PetPose(time: time, gaze: CGPoint(x: x, y: -1), delight: 1)
-                _ = pixels(small.render(pose), "small \(pet), tilt \(x)")
+                for var pose in [PetPose(delight: 1), rapid] {
+                    pose.time = time
+                    pose.gaze = CGPoint(x: x, y: -1)
+                    _ = pixels(small.render(pose), "small \(pet), tilt \(x)")
+                }
             }
             for theme in DeskTheme.allCases {
                 let cache = SpriteCache(scale: 264 / pet.canvasSize.width, theme: theme, character: pet)
@@ -20,18 +29,29 @@ enum RenderTests {
                 @discardableResult
                 func render(_ pose: PetPose, _ detail: String = "") -> Data {
                     let frame = cache.render(pose)
-                    precondition(frame.width == 264 && frame.height == (pet == .usagi ? 253 : 217), label)
+                    let height = Int(ceil(264 * pet.canvasSize.height / 420))
+                    precondition(frame.width == 264 && frame.height == height, label)
                     return pixels(frame, "\(label) \(detail)")
+                }
+
+                func region(_ pose: PetPose, x: Range<Int>, y: Range<Int>) -> Data {
+                    let frame = cache.render(pose)
+                    let bytes = pixels(frame, label)
+                    func scaled(_ n: Int) -> Int { Int(CGFloat(n) * cache.scale) }
+                    var result = Data()
+                    for row in scaled(y.lowerBound)..<scaled(y.upperBound) {
+                        let offset = row * frame.bytesPerRow
+                        let start = offset + 4 * scaled(x.lowerBound)
+                        let end = offset + 4 * scaled(x.upperBound)
+                        result.append(bytes[start..<end])
+                    }
+                    return result
                 }
 
                 let idle = render(.init())
                 precondition(stills.insert(idle).inserted, "Duplicate character or palette: \(label)")
 
                 // Exercise each input separately, with breathing and time held fixed.
-                let key = KeyCap.all[30]
-                var typing = PetPose(keyIndex: 30, tap: 1)
-                typing.key = CGPoint(x: key.rect.midX, y: key.rect.midY)
-                typing.facingKey = CGPoint(x: key.facingRect.midX, y: key.facingRect.midY)
                 let poses: [PetPose] = [
                     .init(gaze: CGPoint(x: -1, y: 1)),
                     .init(mouse: CGPoint(x: 1, y: -1)), typing,
@@ -42,21 +62,24 @@ enum RenderTests {
                     precondition(render(pose) != idle, "No reaction: \(label), \(pose)")
                 }
 
-                if pet == .usagi {
+                if pet == .hachiware {
+                    // Keep the mouse and paw identical so only the tear can change the cheek.
+                    func cheek(_ pose: PetPose) -> Data { region(pose, x: 115..<205, y: 144..<207) }
+                    precondition(cheek(.init(roll: 1)) != cheek(.init(roll: 1, scrollReaction: 1)), label)
+                    func face(_ pose: PetPose) -> Data { region(pose, x: 135..<305, y: 94..<184) }
+                    precondition(face(typing) != face(rapid), label)
+                } else if pet == .usagi {
                     precondition(render(.init(shades: 1)) != idle)
                     // Compare just the lens area at two neutral breathing phases.
                     // The frames must stay still, but the eyelids must remain visible.
                     func lenses(_ pose: PetPose) -> Data {
-                        let image = cache.render(pose)
-                        let rows = Int(135 * cache.scale)..<Int(210 * cache.scale)
-                        let data = pixels(image, label)
-                        return data.subdata(in: (rows.lowerBound * image.bytesPerRow)..<(rows.upperBound * image.bytesPerRow))
+                        region(pose, x: 96..<315, y: 135..<210)
                     }
-                    let glasses = lenses(.init(roundGlasses: 1))
+                    let glasses = lenses(.init(scrollReaction: 1))
                     precondition(glasses != lenses(.init()))
-                    precondition(glasses == lenses(.init(time: .pi / 2.45, roundGlasses: 1)))
-                    precondition(glasses != lenses(.init(blink: 1, roundGlasses: 1)))
-                    precondition(glasses != lenses(.init(eyes: CGPoint(x: 1, y: 0), roundGlasses: 1)))
+                    precondition(glasses == lenses(.init(time: .pi / 2.45, scrollReaction: 1)))
+                    precondition(glasses != lenses(.init(blink: 1, scrollReaction: 1)))
+                    precondition(glasses != lenses(.init(eyes: CGPoint(x: 1, y: 0), scrollReaction: 1)))
                     for amount in stride(from: CGFloat(0.1), through: 1, by: 0.1) {
                         render(.init(sleep: amount), "drooping ears")
                     }
@@ -84,13 +107,16 @@ enum RenderTests {
                 precondition(burst.pose.effort > 0.75 && burst.pose.tap > 0.95)
 
                 var motion = PetMotion()
+                var previewedScroll = false
                 for i in 0..<360 {
                     PreviewSequence.gestures(frame: i, character: pet, motion: &motion)
                     motion.advance(dt: 1/60, input: PreviewSequence.input(frame: i, in: screen), screen: screen)
                     if i % 8 == 0 {
                         render(motion.pose, "frame \(i)")
+                        if motion.pose.scrollReaction > 0.5 { previewedScroll = true }
                     }
                 }
+                precondition(previewedScroll, "Missing scroll reaction in \(label) preview")
                 if pet == .puppy { precondition(cache.images.count == 6) }
             }
         }

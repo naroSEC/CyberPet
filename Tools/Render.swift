@@ -6,6 +6,7 @@ private extension PetCharacter {
     var previewName: String {
         switch self {
         case .chiikawa: return "Chiikawa"
+        case .hachiware: return "Hachiware"
         case .puppy: return "Gyulmeong"
         case .usagi: return "Usagi"
         }
@@ -35,7 +36,7 @@ enum Render {
 
     static func main() throws {
         let args = CommandLine.arguments
-        guard args.count == 3 else { fatalError("render [icon|preview|frames|puppy-frames|usagi-frames] directory") }
+        guard args.count == 3 else { fatalError("render [icon|preview|frames|puppy-frames|usagi-frames|hachiware-frames] directory") }
         let directory = URL(fileURLWithPath: args[2], isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         func save(_ image: CGImage, _ name: String) {
@@ -73,13 +74,16 @@ enum Render {
                 save(frame(width: 420, character: character, pose: .init(sleep: 1)), prefix + "sleep")
                 if character == .usagi {
                     save(frame(width: 420, character: character, pose: .init(shades: 1)), prefix + "shades")
-                    save(frame(width: 420, character: character, pose: .init(roll: 1, roundGlasses: 1)), prefix + "scroll")
                     save(frame(width: 420, character: character, pose: .init(sleep: 0.5)), prefix + "doze")
+                }
+                if character == .usagi || character == .hachiware {
+                    save(frame(width: 420, character: character, pose: .init(roll: 1, scrollReaction: 1)), prefix + "scroll")
                 }
             }
         default:
             let frameModes: [String: PetCharacter] = [
-                "frames": .chiikawa, "puppy-frames": .puppy, "usagi-frames": .usagi
+                "frames": .chiikawa, "puppy-frames": .puppy, "usagi-frames": .usagi,
+                "hachiware-frames": .hachiware
             ]
             guard let character = frameModes[args[1]] else { fatalError("Unknown rendering option") }
             var motion = PetMotion()
