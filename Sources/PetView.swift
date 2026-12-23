@@ -23,7 +23,8 @@ final class PetView: NSView {
     var character: PetCharacter = .chiikawa { didSet { needsDisplay = true } }
     var theme: DeskTheme = .apricot { didSet { needsDisplay = true } }
     var onMove: ((CGPoint, Bool) -> Void)?
-    var onPat: (() -> Void)?
+    var onPat: ((Int) -> Void)?
+    var onScroll: (() -> Void)?
     var onMenu: ((NSEvent) -> Void)?
     private var dragStart: CGPoint?
     private var initialOrigin = CGPoint.zero
@@ -37,7 +38,7 @@ final class PetView: NSView {
 
     override func updateLayer() {
         guard let layer, bounds.width > 0 else { return }
-        let scale = convertToBacking(bounds).width / PetArt.size.width
+        let scale = convertToBacking(bounds).width / character.canvasSize.width
         if sprites?.scale != scale || sprites?.theme != theme || sprites?.character != character {
             sprites = SpriteCache(scale: scale, theme: theme, character: character)
         }
@@ -66,9 +67,12 @@ final class PetView: NSView {
     override func mouseUp(with event: NSEvent) {
         guard dragStart != nil else { return }
         if dragging { onMove?(window?.frame.origin ?? initialOrigin, true) }
-        else { onPat?() }
+        else { onPat?(event.clickCount) }
         dragging = false
         dragStart = nil
+    }
+    override func scrollWheel(with event: NSEvent) {
+        if event.scrollingDeltaY != 0 || event.scrollingDeltaX != 0 { onScroll?() }
     }
     override func rightMouseDown(with event: NSEvent) { onMenu?(event) }
     override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }

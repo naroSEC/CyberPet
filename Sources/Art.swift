@@ -22,7 +22,11 @@ final class Line {
 struct Palette {
     let top, edge, base, accent, light, dark: Int
     init(_ theme: DeskTheme, _ character: PetCharacter) {
-        if character == .chiikawa {
+        if character == .usagi && theme == .apricot {
+            (top, edge, base, accent, light, dark) = (0xFFCB94,0xC47A39,0xBE7758,0xFFAA47,0xFFDBAE,0xCF6717)
+            return
+        }
+        if character != .puppy {
             switch theme {
             case .apricot:
                 (top, edge, base, accent, light, dark) = (0xFACDDD,0xCA7C9D,0xAE6F87,0xEE849E,0xF8B8CF,0xBF4769)
@@ -45,7 +49,6 @@ struct Palette {
 }
 
 final class PetArt {
-    static let size = CGSize(width: 420, height: 345)
     var cache: SpriteCache?
     let g: CGContext
     let p: PetPose
@@ -58,7 +61,7 @@ final class PetArt {
     private static var pigments: [Int: CGColor] = [:]
     init(_ context: CGContext, pose: PetPose, theme: DeskTheme, character: PetCharacter) {
         self.character = character
-        ink = character == .chiikawa ? 0x392127 : 0x513532
+        ink = character == .puppy ? 0x513532 : 0x392127
         g = context
         p = pose
         palette = Palette(theme, character)
@@ -143,6 +146,7 @@ final class PetArt {
     func draw() {
         g.saveGState()
         defer { g.restoreGState() }
+        if character == .usagi { drawUsagi(); return }
         if character == .chiikawa { drawChiikawa(); return }
         // Headroom for the tilting leaf during a happy bounce.
         g.translateBy(x: 3, y: 6)
@@ -157,6 +161,7 @@ final class PetArt {
     }
 
     func drawIcon() {
+        if character == .usagi { drawUsagiIcon(); return }
         if character == .chiikawa { drawChiikawaIcon(); return }
         let tile = rounded(CGRect(x: 27, y: 27, width: 366, height: 366), 86)
         group {

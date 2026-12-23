@@ -2,6 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != usagi ) ]]; then
+    echo "사용법  ./Tools/preview.sh [usagi]" >&2
+    exit 2
+fi
 if [[ ! -x .build/render ]]; then
     echo "먼저 ./build.sh를 실행해 주세요." >&2
     exit 1
@@ -17,11 +21,14 @@ make_gif() {
     local mode="$1" name="$2"
     .build/render "$mode" "$work/$mode"
     ffmpeg -nostdin -hide_banner -loglevel error -framerate 30 -i "$work/$mode/%03d.png" \
-        -filter_complex 'fps=20,scale=336:276:flags=lanczos,split[a][b];[a]palettegen=reserve_transparent=1[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:alpha_threshold=128' \
+        -filter_complex 'fps=20,scale=336:-2:flags=lanczos,split[a][b];[a]palettegen=reserve_transparent=1[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:alpha_threshold=128' \
         -loop 0 "$work/$name.gif"
 }
 
-make_gif frames Chiikawa
-make_gif puppy-frames Gyulmeong
+if [[ $# -eq 0 ]]; then
+    make_gif frames Chiikawa
+    make_gif puppy-frames Gyulmeong
+fi
+make_gif usagi-frames Usagi
 mkdir -p Preview
-mv "$work/Chiikawa.gif" "$work/Gyulmeong.gif" Preview/
+mv "$work"/*.gif Preview/

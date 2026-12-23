@@ -17,6 +17,7 @@ private extension PetCharacter {
     var themePreference: String {
         switch self {
         case .chiikawa: return "theme.chiikawa"
+        case .usagi: return "theme.usagi"
         case .puppy: return "theme" // Preserve the original desk color from v1.0.
         }
     }
@@ -47,7 +48,8 @@ final class PetController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var sizeIndex = 2
     private var size: CGSize {
         let w = widths[sizeIndex]
-        return CGSize(width: w, height: (w * PetArt.size.height / PetArt.size.width).rounded())
+        let canvas = view.character.canvasSize
+        return CGSize(width: w, height: (w * canvas.height / canvas.width).rounded())
     }
     private var running: Bool { !paused && !hidden && !suspended }
 
@@ -68,13 +70,21 @@ final class PetController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if defaults.object(forKey: "parkX") != nil, defaults.object(forKey: "parkY") != nil {
             parked = CGPoint(x: defaults.double(forKey: "parkX"), y: defaults.double(forKey: "parkY"))
         }
+        view.character = PetCharacter(rawValue: defaults.integer(forKey: "character")) ?? .chiikawa
         panel = PetPanel(size: size)
         view.frame = CGRect(origin: .zero, size: size)
         view.setAccessibilityHelp("클릭하면 쓰다듬고, 드래그하면 옮길 수 있어요. 우클릭하면 메뉴가 열려요.")
         view.wantsLayer = true
         view.layerContentsRedrawPolicy = .onSetNeedsDisplay
         panel.contentView = view
-        view.onPat = { [weak self] in self?.motion.pat() }
+        view.onPat = { [weak self] count in
+            guard let self else { return }
+            self.motion.pat(sunglasses: count == 2 && self.view.character == .usagi)
+        }
+        view.onScroll = { [weak self] in
+            guard let self, self.running, self.demoFrame == nil else { return }
+            self.motion.scroll()
+        }
         view.onMove = { [weak self] origin, final in self?.move(origin, final: final) }
         view.onMenu = { [weak self] event in
             guard let self else { return }
@@ -84,7 +94,7 @@ final class PetController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        applyCharacter(PetCharacter(rawValue: defaults.integer(forKey: "character")) ?? .chiikawa)
+        applyCharacter(view.character)
         let menu = NSMenu()
         fillMenu(menu)
         menu.delegate = self
@@ -203,18 +213,20 @@ final class PetController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let display = screen(at: sample.pointer) else { return }
         if following { follow(sample.pointer, on: display, dt: dt) }
         var exact: Int?
-        var face: CGPoint? = CGPoint(x: panel.frame.midX, y: panel.frame.minY + size.height*0.59)
+        let eyeHeight: CGFloat = view.character == .usagi ? 0.57 : 0.59
+        var face: CGPoint? = CGPoint(x: panel.frame.midX, y: panel.frame.minY + size.height * eyeHeight)
         if let i = demoFrame {
             sample = PreviewSequence.input(frame: i, in: display.frame)
             face = nil
-            if i == 284 { motion.pat() }
+            PreviewSequence.gestures(frame: i, character: view.character, motion: &motion)
             demoFrame = i < 359 ? i + 1 : nil
         } else if showKeyPosition && sample.keyPresses > 0 {
             exact = KeyPosition.currentIndex()
         }
         let lastBlink = motion.pose.blink
         motion.advance(dt: dt, input: sample, screen: display.frame, face: face, exactKey: exact)
-        let active = motion.quietTime < 0.65 || demoFrame != nil || motion.pose.delight > 0
+        let glasses = view.character == .usagi && (motion.pose.shades > 0 || motion.pose.spirals > 0)
+        let active = motion.quietTime < 0.65 || demoFrame != nil || motion.pose.delight > 0 || glasses
         let fastMotion = demoFrame != nil || motion.pose.keyIndex != nil || (following && active)
         setRate(fastMotion ? 60 : 30)
         // Stay responsive to very short taps, while idle breathing needs fewer redraws.
@@ -337,7 +349,15 @@ extension PetController {
     @objc private func changeCharacter(_ item: NSMenuItem) {
         guard let character = PetCharacter(rawValue: item.tag), character != view.character else { return }
         defaults.set(character.rawValue, forKey: "character")
+        let oldSize = size
         applyCharacter(character)
+        if oldSize != size {
+            if following { restorePlacement() }
+            else if let display = panel.screen ?? NSScreen.main {
+                let origin = Placement.clamped(panel.frame.origin, size: size, in: display.visibleFrame)
+                panel.setFrame(CGRect(origin: origin, size: size), display: true)
+            }
+        }
     }
 
     @objc private func changeTheme(_ item: NSMenuItem) {
@@ -370,7 +390,7 @@ extension PetController {
 
         한 번 클릭하면 쓰다듬고, 드래그하면 자리를 옮겨요. 우클릭하거나 메뉴 막대의 발바닥을 누르면 설정이 열려요. 클릭 통과나 커서 따라가기를 켠 동안에는 메뉴 막대를 이용해 주세요.
 
-        ‘캐릭터’에서 함께할 친구를 고르세요. ‘책상 색상’은 캐릭터마다 따로 기억해요.
+        ‘캐릭터’에서 함께할 친구를 고르세요. 우사기를 더블 클릭하면 선글라스를 써요. ‘책상 색상’은 캐릭터마다 따로 기억해요.
 
         기본 모드에서는 키 입력 횟수만 확인해요. 누른 키 위치까지 보려면 ‘실제 키 위치 표시’를 켜고 시스템 설정의 개인정보 보호 및 보안 → 입력 모니터링에서 허용해 주세요.
         """

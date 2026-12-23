@@ -6,12 +6,26 @@ enum DeskTheme: Int, CaseIterable {
 }
 
 enum PetCharacter: Int, CaseIterable {
-    case chiikawa, puppy
+    // The saved IDs are independent of menu order.
+    case chiikawa = 0, usagi = 2, puppy = 1
 
-    var name: String { self == .chiikawa ? "치이카와" : "귤멍이" }
+    var name: String {
+        switch self {
+        case .chiikawa: return "치이카와"
+        case .usagi: return "우사기"
+        case .puppy: return "귤멍이"
+        }
+    }
+
+    var canvasSize: CGSize { CGSize(width: 420, height: self == .usagi ? 402 : 345) }
 
     func themeName(_ theme: DeskTheme) -> String {
-        self == .chiikawa && theme == .apricot ? "딸기 우유" : theme.name
+        guard theme == .apricot else { return theme.name }
+        switch self {
+        case .chiikawa: return "딸기 우유"
+        case .usagi: return "오렌지 셔벗"
+        case .puppy: return theme.name
+        }
     }
 }
 
@@ -21,9 +35,9 @@ struct KeyCap {
     let row: Int
     let column: Int
 
-    // The pink desk faces the character. Reverse both axes and allow the
+    // The round desks face the character. Reverse both axes and allow the
     // front edge to widen in perspective, preserving each physical key.
-    var chiikawaRect: CGRect {
+    var facingRect: CGRect {
         let depth = CGFloat(4 - row)
         let scale = (188 + depth * 10.6) / (198 + CGFloat(row) * 4.5)
         let width = (rect.width + 2) * scale - 1
@@ -67,7 +81,7 @@ struct PetPose {
     var gaze = CGPoint.zero
     var mouse = CGPoint.zero
     var key = CGPoint(x: 290, y: 219)
-    var chiKey = CGPoint(x: 301, y: 179)
+    var facingKey = CGPoint(x: 301, y: 179)
     var keyIndex: Int?
     var tap: CGFloat = 0
     var left: CGFloat = 0
@@ -79,6 +93,8 @@ struct PetPose {
     var delight: CGFloat = 0
     var sleep: CGFloat = 0
     var surprise: CGFloat = 0
+    var shades: CGFloat = 0
+    var spirals: CGFloat = 0
     var click: CGFloat { max(left, right) }
     var breath: CGFloat { sin(time * 2.45) * (1.8 + 1.3 * sleep) }
 }
@@ -96,8 +112,8 @@ struct PetMotion {
     private var keyNumber = 0
     private var fromKey = CGPoint.zero
     private var targetKey = CGPoint.zero
-    private var chiFrom = CGPoint.zero
-    private var chiTarget = CGPoint.zero
+    private var facingFrom = CGPoint.zero
+    private var facingTarget = CGPoint.zero
     private var lastBlink: CGFloat = -1
     private var nextBlink: CGFloat = 2.8
     private var blinkIndex = 0
@@ -106,9 +122,21 @@ struct PetMotion {
     private var rollTime: CGFloat = 0
     private var smileTime: CGFloat = 0
     private var surpriseTime: CGFloat = 0
+    private var shadesTime: CGFloat = 0
+    private var spinTime: CGFloat = 0
 
-    mutating func pat() {
-        smileTime = 1.45
+    // Keep the rotating lenses visible after even a single wheel notch,
+    // independently of the much briefer movement of the paw.
+    mutating func scroll() {
+        spinTime = 1.15
+        rollTime = 0.25
+        quietTime = 0
+    }
+
+    mutating func pat(sunglasses: Bool = false) {
+        spinTime = 0
+        shadesTime = sunglasses ? 2.8 : 0
+        smileTime = sunglasses ? 0 : 1.45
         quietTime = 0
     }
 
@@ -142,7 +170,11 @@ struct PetMotion {
 
         leftTime = input.leftClicks > 0 || input.leftDown ? 0.16 : max(0, leftTime - step)
         rightTime = input.rightClicks > 0 || input.rightDown ? 0.17 : max(0, rightTime - step)
-        rollTime = input.scrollEvents > 0 || input.otherClicks > 0 || input.otherDown ? 0.25 : max(0, rollTime - step)
+        rollTime = input.otherClicks > 0 || input.otherDown ? 0.25 : max(0, rollTime - step)
+        spinTime = max(0, spinTime - step)
+        if input.scrollEvents > 0 { scroll() }
+        if input.keyPresses > 0 { spinTime = min(spinTime, 0.22) }
+        pose.spirals = ease(spinTime / 0.26)
         pose.left = ease(leftTime / 0.11)
         pose.right = ease(rightTime / 0.11)
         pose.roll = ease(rollTime / 0.17)
@@ -158,14 +190,14 @@ struct PetMotion {
             let key = KeyCap.all[index].rect
             fromKey = pose.key
             targetKey = CGPoint(x: key.midX, y: key.midY)
-            let facing = KeyCap.all[index].chiikawaRect
-            chiFrom = pose.chiKey
-            chiTarget = CGPoint(x: facing.midX, y: facing.midY)
+            let facing = KeyCap.all[index].facingRect
+            facingFrom = pose.facingKey
+            facingTarget = CGPoint(x: facing.midX, y: facing.midY)
             typingAge = 0
             pose.energy = min(1, pose.energy + 0.24 * CGFloat(input.keyPresses))
         }
         pose.effort += (pose.energy - pose.effort) * (1 - exp(-4.2 * step))
-        let restChi = CGPoint(x: 301 + pose.gaze.x * 4, y: 179 + pose.breath + pose.sleep * 9)
+        let restFacing = CGPoint(x: 301 + pose.gaze.x * 4, y: 179 + pose.breath + pose.sleep * 9)
         if typingAge < 0.26 {
             let travel = ease(typingAge / 0.057)
             let lift = ease((typingAge - 0.095) / 0.16)
@@ -176,9 +208,9 @@ struct PetMotion {
             }
             pose.tap = travel * (1 - lift)
             pose.key = tip(fromKey, targetKey, CGPoint(x: 290, y: 219))
-            pose.chiKey = tip(chiFrom, chiTarget, restChi)
+            pose.facingKey = tip(facingFrom, facingTarget, restFacing)
         } else {
-            pose.chiKey = restChi
+            pose.facingKey = restFacing
             pose.keyIndex = nil
             pose.tap = 0
             pose.key = CGPoint(x: 290 + 3 * pose.gaze.x, y: 219 + pose.breath * 0.65 + 13 * pose.sleep)
@@ -195,11 +227,18 @@ struct PetMotion {
         surpriseTime = max(0, surpriseTime - step)
         pose.delight = ease(smileTime / 0.24)
         pose.surprise = ease(surpriseTime / 0.25)
+        shadesTime = max(0, shadesTime - step)
+        pose.shades = ease(min((2.8 - shadesTime) / 0.14, shadesTime / 0.18))
     }
 }
 
 /// Synthetic input only. Also used to exercise the real renderer in tests.
 enum PreviewSequence {
+    static func gestures(frame: Int, character: PetCharacter, motion: inout PetMotion) {
+        if frame == 284 { motion.pat() }
+        if frame == 317 && character == .usagi { motion.pat(sunglasses: true) }
+    }
+
     static func input(frame: Int, in screen: CGRect) -> InputSample {
         let t = CGFloat(frame) / 60
         let pointer = CGPoint(x: screen.midX + screen.width * 0.44 * sin(t * 2.35),

@@ -2,11 +2,22 @@ import AppKit
 import ImageIO
 import UniformTypeIdentifiers
 
+private extension PetCharacter {
+    var previewName: String {
+        switch self {
+        case .chiikawa: return "Chiikawa"
+        case .puppy: return "Gyulmeong"
+        case .usagi: return "Usagi"
+        }
+    }
+}
+
 @main
 enum Render {
     static func frame(width: Int, character: PetCharacter, pose: PetPose = .init(), icon: Bool = false) -> CGImage {
-        let scale = CGFloat(width) / PetArt.size.width
-        let height = icon ? width : Int(ceil(PetArt.size.height * scale))
+        let canvas = character.canvasSize
+        let scale = CGFloat(width) / canvas.width
+        let height = icon ? width : Int(ceil(canvas.height * scale))
         let c = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                           space: PetArt.rgb, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         c.translateBy(x: 0, y: CGFloat(height))
@@ -24,7 +35,7 @@ enum Render {
 
     static func main() throws {
         let args = CommandLine.arguments
-        guard args.count == 3 else { fatalError("render [icon|preview|frames|puppy-frames] directory") }
+        guard args.count == 3 else { fatalError("render [icon|preview|frames|puppy-frames|usagi-frames] directory") }
         let directory = URL(fileURLWithPath: args[2], isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         func save(_ image: CGImage, _ name: String) {
@@ -45,24 +56,35 @@ enum Render {
             typing.mouse = .init(x: -1, y: -1)
             typing.keyIndex = 30
             typing.key = KeyCap.all[30].rect.center
-            typing.chiKey = KeyCap.all[30].chiikawaRect.center
+            typing.facingKey = KeyCap.all[30].facingRect.center
             typing.tap = 1; typing.energy = 0.85; typing.left = 1
+            var fast = typing
+            fast.left = 0; fast.energy = 1; fast.effort = 1
             for character in PetCharacter.allCases {
-                let name = character == .chiikawa ? "Chiikawa" : "Gyulmeong"
-                let prefix = character == .chiikawa ? "Chiikawa-" : ""
-                save(frame(width: 840, character: character), name)
+                let prefix = character == .puppy ? "" : character.previewName + "-"
+                save(frame(width: 840, character: character), character.previewName)
                 save(frame(width: 270, character: character), prefix + "small")
                 save(frame(width: 512, character: character, icon: true), prefix + "icon")
                 save(frame(width: 630, character: character, pose: typing), prefix + "typing")
+                save(frame(width: 630, character: character, pose: fast), prefix + "fast")
+                save(frame(width: 420, character: character, pose: .init(right: 1)), prefix + "wink")
                 save(frame(width: 420, character: character, pose: .init(delight: 1)), prefix + "pat")
                 save(frame(width: 420, character: character, pose: .init(sleep: 1)), prefix + "sleep")
+                if character == .usagi {
+                    save(frame(width: 420, character: character, pose: .init(shades: 1)), prefix + "shades")
+                    save(frame(width: 420, character: character, pose: .init(roll: 1, spirals: 1)), prefix + "scroll")
+                    save(frame(width: 420, character: character, pose: .init(sleep: 0.5)), prefix + "doze")
+                }
             }
-        case "frames", "puppy-frames":
-            let character: PetCharacter = args[1] == "frames" ? .chiikawa : .puppy
+        default:
+            let frameModes: [String: PetCharacter] = [
+                "frames": .chiikawa, "puppy-frames": .puppy, "usagi-frames": .usagi
+            ]
+            guard let character = frameModes[args[1]] else { fatalError("Unknown rendering option") }
             var motion = PetMotion()
             let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
             for i in 0..<360 {
-                if i == 284 { motion.pat() }
+                PreviewSequence.gestures(frame: i, character: character, motion: &motion)
                 let input = PreviewSequence.input(frame: i, in: screen)
                 motion.advance(dt: 1/60, input: input, screen: screen)
                 if i % 2 == 0 {
@@ -71,7 +93,6 @@ enum Render {
                     }
                 }
             }
-        default: fatalError("Unknown rendering option")
         }
     }
 }

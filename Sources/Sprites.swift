@@ -4,7 +4,7 @@ import Foundation
 /// Keep only one scale and palette resident. The moving joints, gaze, eyelids
 /// and expressions are posed live. Large, unchanging fills are drawn once.
 final class SpriteCache {
-    enum Part { case desk, head, ear, fruit, eye, drink, accessories, pouch }
+    enum Part { case desk, head, ear, fruit, eye, drink, accessories, pouch, star }
     let scale: CGFloat
     let theme: DeskTheme
     let character: PetCharacter
@@ -27,7 +27,7 @@ final class SpriteCache {
     }
 
     func render(_ pose: PetPose) -> CGImage {
-        let context = Self.bitmap(size: PetArt.size, scale: scale)
+        let context = Self.bitmap(size: character.canvasSize, scale: scale)
         let art = PetArt(context, pose: pose, theme: theme, character: character)
         art.cache = self
         art.draw()

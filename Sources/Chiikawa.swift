@@ -9,8 +9,8 @@ extension PetArt {
     func drawChiikawa() {
         sprite(.accessories, CGRect(x: 3, y: 111, width: 410, height: 140)) { $0.chiAccessories() }
         drawChiHead()
-        sprite(.desk, CGRect(x: 3, y: 184, width: 415, height: 156)) { $0.chiTable() }
-        chiHands()
+        sprite(.desk, CGRect(x: 3, y: 184, width: 415, height: 156)) { $0.roundDesk() }
+        deskHands(fur: chiWhite)
         sprite(.pouch, CGRect(x: 4, y: 250, width: 98, height: 90)) { $0.chiPouch() }
         if p.sleep > 0.4 {
             drawReactions()
@@ -19,20 +19,20 @@ extension PetArt {
                 g.setAlpha(p.delight)
                 heart(77,54+4*sin(p.time*6),24,0xFF9CBB,outline:ink)
                 heart(353,36+7*cos(p.time*5),17,0xFFB4CC,outline:ink)
-                chiShine(54,90,9,0xFFEB93,0xD69D6E)
-                chiShine(360,80,12,0xFFD5E5,0xE7809F)
+                pastelShine(54,90,9,0xFFEB93,0xD69D6E)
+                pastelShine(360,80,12,0xFFD5E5,0xE7809F)
             }
         } else if p.surprise > 0 || p.energy > 0.24 {
             group {
                 g.setAlpha(max(p.surprise,min(1,max(0,(p.energy-0.24)*2.5))))
-                chiShine(77,76,11 + sin(p.time*11),0xFFE789,0xD99A70)
-                chiShine(59,98,5,0xFFD5EA,0xEC92B0)
-                chiShine(355,66,8 - sin(p.time*11),0xFFCCDF,0xD77A9F)
+                pastelShine(77,76,11 + sin(p.time*11),0xFFE789,0xD99A70)
+                pastelShine(59,98,5,0xFFD5EA,0xEC92B0)
+                pastelShine(355,66,8 - sin(p.time*11),0xFFCCDF,0xD77A9F)
             }
         }
     }
 
-    func chiShine(_ x: CGFloat, _ y: CGFloat, _ radius: CGFloat, _ fill: Int, _ edge: Int) {
+    func pastelShine(_ x: CGFloat, _ y: CGFloat, _ radius: CGFloat, _ fill: Int, _ edge: Int) {
         group {
             g.translateBy(x: x, y: y)
             g.scaleBy(x: radius/10, y: radius/10)
@@ -205,8 +205,8 @@ extension PetArt {
                     stroke(arm,chiWhite,19)
                 }
             }
-            chiShine(72,101,14,0xFFE789,0xDC986C)
-            chiShine(346,290,12,0xFEF0A9,0xDD916A)
+            pastelShine(72,101,14,0xFFE789,0xDC986C)
+            pastelShine(346,290,12,0xFEF0A9,0xDD916A)
         }
     }
 }
