@@ -16,9 +16,7 @@ extension PetArt {
     func drawHead() {
         group {
             let bounce = p.breath + p.tap * 4 + p.click * 2 - p.delight * 5 + p.sleep * 11 - p.surprise * 4
-            g.translateBy(x: 210 + p.gaze.x * 5, y: 202 + bounce)
-            g.rotate(by: p.gaze.x * 0.048 + 0.07 * p.sleep + sin(p.time * 8) * 0.038 * p.delight)
-            g.translateBy(x: -210, y: -202)
+            turnHead(around: CGPoint(x: 210, y: 202), bounce: bounce)
             for side: CGFloat in [-1,1] {
                 group {
                     g.translateBy(x: 210, y: 0); g.scaleBy(x: side, y: 1); g.translateBy(x: -210, y: 0)
@@ -29,7 +27,7 @@ extension PetArt {
             sprite(.head, CGRect(x: 74, y: 38, width: 272, height: 191)) { $0.faceOutline() }
             drawFruit()
             group {
-                g.translateBy(x: 7 * p.gaze.x, y: 4.5 * p.gaze.y + p.sleep * 2)
+                turnFace(around: CGPoint(x: 210, y: 140))
                 drawFace()
             }
         }
@@ -83,7 +81,7 @@ extension PetArt {
         let wink = side > 0 ? p.right : 0
         let happy = max(p.delight, wink)
         let close = max(p.sleep, p.blink, happy)
-        let y = 140 + 4*p.gaze.y
+        let y = 140 + 4*p.eyes.y
         let browY = 112 - p.surprise*8 - p.delight*3
         stroke(Line(x-6,browY+side*1.2).q(x,browY-3,x+6,browY-side*1.2),0x915636,3.7)
         if close > 0.78 {
@@ -92,7 +90,7 @@ extension PetArt {
             return
         }
         group {
-            g.translateBy(x: x + 5 * p.gaze.x, y: y)
+            g.translateBy(x: x + 5 * p.eyes.x, y: y)
             g.scaleBy(x: 1 + p.surprise * 0.14, y: (1 - close) * (1 + p.surprise * 0.17))
             sprite(.eye, CGRect(x: -17, y: -20, width: 34, height: 40)) { $0.eyeOutline() }
             if p.energy > 0.74 { sparkle(5,1,4.5,0xFFEA6A) }

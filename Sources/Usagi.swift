@@ -18,12 +18,9 @@ extension PetArt {
     }
 
     private func usagiHead() {
-        let bounce = max(-5, p.breath + 3.5*p.tap + p.click*2 + p.sleep*10 - p.delight*4 - p.surprise*3)
-        let tilt = 0.052*p.gaze.x + 0.057*p.sleep + 0.043*p.delight*sin(p.time*8)
+        let bounce = p.breath + 3.5*p.tap + p.click*2 + p.sleep*10 - p.delight*4 - p.surprise*3
         group {
-            g.translateBy(x: 211+4.8*p.gaze.x, y: 187+bounce)
-            g.rotate(by: tilt)
-            g.translateBy(x: -211, y: -187)
+            turnHead(around: CGPoint(x: 211, y: 187), bounce: bounce)
 
             let head = Line(211,30.5).c(145,30.5,93,68,93,123)
                 .c(93,178,143,207,211,207).c(278,207,328,178,328,123)
@@ -46,7 +43,7 @@ extension PetArt {
             usagiEar(side: -1)
             usagiEar(side: 1)
             group {
-                g.translateBy(x: 6.2*p.gaze.x, y: 4.5*p.gaze.y+2*p.sleep)
+                turnFace(around: CGPoint(x: 211, y: 115))
                 usagiFace()
             }
         }
@@ -104,7 +101,7 @@ extension PetArt {
         let smile = p.delight > 0.28
         let drowsy = p.sleep > 0.48
         let dazed = flush > 0.58 || p.surprise > 0.32
-        let open = smile || p.left > 0.2 || p.spirals > 0.2 || (p.effort > 0.22 && !dazed)
+        let open = smile || p.left > 0.2 || p.roundGlasses > 0.2 || (p.effort > 0.22 && !dazed)
 
         for side: CGFloat in [-1,1] {
             let x: CGFloat = side < 0 ? 170 : 238.5
@@ -129,7 +126,7 @@ extension PetArt {
                 stroke(Line(x-10,y+1).q(x,y+1+bend,x+10,y+1),ink,4.2)
             } else {
                 group {
-                    g.translateBy(x:x+p.gaze.x*3.5,y:y+p.gaze.y*3)
+                    g.translateBy(x:x+p.eyes.x*4.5,y:y+p.eyes.y*4)
                     g.rotate(by:side*0.15)
                     g.scaleBy(x:1,y:1-p.blink)
                     if dazed {
@@ -158,29 +155,29 @@ extension PetArt {
             }
         }
         if p.shades > 0 { usagiSunglasses() }
-        else if p.spirals > 0 { usagiSpirals() }
+        else if p.roundGlasses > 0 { usagiGlasses() }
     }
 
-    private func usagiSpirals() {
+    private func usagiGlasses() {
         group {
-            g.setAlpha(p.spirals)
-            for x: CGFloat in [170,239] {
-                dot(x,115,31,31,0xFFF4F8,0xCA7897,2.7)
+            g.setAlpha(p.roundGlasses)
+            let rose = 0xD48EB3
+            let bridge = Line(200,115).q(204.5,112,209,115)
+            stroke(bridge,rose,7)
+            stroke(bridge,0xFFE5F2,3)
+            for x: CGFloat in [166,243] {
+                // Keep the real eyes visible through the stationary double rim.
+                let lens = oval(x,115,31,31)
                 group {
-                    g.translateBy(x:x,y:115)
-                    g.rotate(by:p.time*8.5)
-                    let spiral = Line(0,0)
-                    for i in 1...100 {
-                        let t = CGFloat(i) / 100
-                        let angle = t * 5.25 * .pi
-                        spiral.l(26*t*cos(angle),26*t*sin(angle))
-                    }
-                    stroke(spiral,0xEE9CC0,3.4)
+                    g.setAlpha(0.2 * p.roundGlasses)
+                    fade(lens,0xF3ADDE,0xFFF8FF)
                 }
-                dot(x,115,9,8.7,ink)
-                dot(x+0.5,112.4,3.6,2.5,0xFFFFFF)
+                shape(lens,nil,rose,9)
+                shape(lens,nil,0xFFDFEF,4.5)
+                stroke(Line(x-25,97).q(x-19,88,x-8,85),0xFFFFFF,3.1)
+                stroke(Line(x+13,143).q(x+19,140,x+22,137),0xFFF9FC,2.5)
+                stroke(Line(x-19,104).q(x-16,98,x-10,96),0xFFFFFF,2.6)
             }
-            stroke(Line(201,112).q(204,109,208,112),0xCA7897,3)
         }
     }
 

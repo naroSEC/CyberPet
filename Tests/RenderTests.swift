@@ -7,6 +7,13 @@ enum RenderTests {
         let screen = CGRect(x: 0, y: 0, width: 1500, height: 900)
         var stills = Set<Data>()
         for pet in PetCharacter.allCases {
+            // At the smallest size even a single clipped pixel can flatten an ear.
+            let small = SpriteCache(scale: 168 / pet.canvasSize.width, theme: .apricot, character: pet)
+            for x: CGFloat in [-1, 1] {
+                let time: CGFloat = (x > 0 ? 9 : 11) * .pi / 16
+                let pose = PetPose(time: time, gaze: CGPoint(x: x, y: -1), delight: 1)
+                _ = pixels(small.render(pose), "small \(pet), tilt \(x)")
+            }
             for theme in DeskTheme.allCases {
                 let cache = SpriteCache(scale: 264 / pet.canvasSize.width, theme: theme, character: pet)
                 let label = "\(pet) / \(theme)"
@@ -37,7 +44,19 @@ enum RenderTests {
 
                 if pet == .usagi {
                     precondition(render(.init(shades: 1)) != idle)
-                    precondition(render(.init(spirals: 1)) != idle)
+                    // Compare just the lens area at two neutral breathing phases.
+                    // The frames must stay still, but the eyelids must remain visible.
+                    func lenses(_ pose: PetPose) -> Data {
+                        let image = cache.render(pose)
+                        let rows = Int(135 * cache.scale)..<Int(210 * cache.scale)
+                        let data = pixels(image, label)
+                        return data.subdata(in: (rows.lowerBound * image.bytesPerRow)..<(rows.upperBound * image.bytesPerRow))
+                    }
+                    let glasses = lenses(.init(roundGlasses: 1))
+                    precondition(glasses != lenses(.init()))
+                    precondition(glasses == lenses(.init(time: .pi / 2.45, roundGlasses: 1)))
+                    precondition(glasses != lenses(.init(blink: 1, roundGlasses: 1)))
+                    precondition(glasses != lenses(.init(eyes: CGPoint(x: 1, y: 0), roundGlasses: 1)))
                     for amount in stride(from: CGFloat(0.1), through: 1, by: 0.1) {
                         render(.init(sleep: amount), "drooping ears")
                     }
@@ -49,8 +68,8 @@ enum RenderTests {
                     for y: CGFloat in [-1, 1] {
                         let corner = CGPoint(x: x, y: y)
                         let time: CGFloat = (x > 0 ? 9 : 11) * .pi / 16
-                        render(.init(time: time, gaze: corner, mouse: corner, delight: 1), "pat \(corner)")
-                        render(.init(time: time, gaze: corner, mouse: corner, surprise: 1), "wake \(corner)")
+                        render(.init(time: time, gaze: corner, eyes: corner, mouse: corner, delight: 1), "pat \(corner)")
+                        render(.init(time: time, gaze: corner, eyes: corner, mouse: corner, surprise: 1), "wake \(corner)")
                     }
                 }
 

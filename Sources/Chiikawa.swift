@@ -43,11 +43,8 @@ extension PetArt {
 
     private func drawChiHead() {
         group {
-            let vertical = max(-5, p.breath + p.tap*3.6 + p.click*1.6 + p.sleep*9 - p.surprise*4 - p.delight*3)
-            let tilt = p.gaze.x*0.045 + p.sleep*0.063 + sin(p.time*8)*0.04*p.delight
-            g.translateBy(x: 212 + 4.8*p.gaze.x, y: 185+vertical)
-            g.rotate(by: tilt)
-            g.translateBy(x: -212, y: -185)
+            let bounce = p.breath + p.tap*3.6 + p.click*1.6 + p.sleep*9 - p.surprise*4 - p.delight*3
+            turnHead(around: CGPoint(x: 212, y: 185), bounce: bounce)
             sprite(.head, CGRect(x: 83, y: 7, width: 259, height: 220)) { $0.chiSilhouette() }
             // The blush grows gradually with sustained typing.
             let flush = min(1, max(0, (p.effort - 0.5) * 5))
@@ -67,7 +64,7 @@ extension PetArt {
                 }
             }
             group {
-                g.translateBy(x: 6.8*p.gaze.x, y: 4.7*p.gaze.y + p.sleep*1.8)
+                turnFace(around: CGPoint(x: 212, y: 113))
                 chiExpression()
             }
             if flush > 0.15 {
@@ -134,7 +131,7 @@ extension PetArt {
                 stroke(Line(x-12,y+2).q(x,y+2+arch,x+12,y+2),ink,4.4)
             } else {
                 group {
-                    g.translateBy(x: x+p.gaze.x*3.5, y: y+p.gaze.y*3.1)
+                    g.translateBy(x: x+p.eyes.x*4.5, y: y+p.eyes.y*4)
                     g.rotate(by: side < 0 ? -0.17 : 0.20)
                     g.scaleBy(x: 1+p.surprise*0.08, y: (1-p.blink)*(1 + p.surprise*0.12))
                     dot(0,0,16,15.3,ink)

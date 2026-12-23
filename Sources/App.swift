@@ -213,8 +213,7 @@ final class PetController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let display = screen(at: sample.pointer) else { return }
         if following { follow(sample.pointer, on: display, dt: dt) }
         var exact: Int?
-        let eyeHeight: CGFloat = view.character == .usagi ? 0.57 : 0.59
-        var face: CGPoint? = CGPoint(x: panel.frame.midX, y: panel.frame.minY + size.height * eyeHeight)
+        var face: CGPoint? = view.character.eyePosition(in: panel.frame)
         if let i = demoFrame {
             sample = PreviewSequence.input(frame: i, in: display.frame)
             face = nil
@@ -224,10 +223,11 @@ final class PetController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             exact = KeyPosition.currentIndex()
         }
         let lastBlink = motion.pose.blink
-        motion.advance(dt: dt, input: sample, screen: display.frame, face: face, exactKey: exact)
-        let glasses = view.character == .usagi && (motion.pose.shades > 0 || motion.pose.spirals > 0)
+        motion.advance(dt: dt, input: sample, screen: display.frame, face: face,
+                       faceScreen: panel.screen?.frame, exactKey: exact)
+        let glasses = view.character == .usagi && (motion.pose.shades > 0 || motion.pose.roundGlasses > 0)
         let active = motion.quietTime < 0.65 || demoFrame != nil || motion.pose.delight > 0 || glasses
-        let fastMotion = demoFrame != nil || motion.pose.keyIndex != nil || (following && active)
+        let fastMotion = demoFrame != nil || motion.pose.keyIndex != nil || motion.quietTime < 0.2 || (following && active)
         setRate(fastMotion ? 60 : 30)
         // Stay responsive to very short taps, while idle breathing needs fewer redraws.
         if active || motion.pose.blink > 0 || lastBlink > 0 || now - lastDraw >= (motion.pose.sleep > 0.95 ? 0.18 : 0.11) {
@@ -386,11 +386,11 @@ extension PetController {
         let alert = NSAlert()
         alert.messageText = "\(view.character.name)와 함께하기"
         alert.informativeText = """
-        다른 앱에서 입력해 보세요. 눈과 앞발은 마우스를 따라가고, 타이핑 속도에 맞춰 키보드를 두드려요.
+        마우스를 움직이면 커서 쪽으로 눈을 옮긴 뒤 고개를 돌려요. 다른 앱에서 타이핑하면 그 속도에 맞춰 앞발로 키보드를 두드려요.
 
         한 번 클릭하면 쓰다듬고, 드래그하면 자리를 옮겨요. 우클릭하거나 메뉴 막대의 발바닥을 누르면 설정이 열려요. 클릭 통과나 커서 따라가기를 켠 동안에는 메뉴 막대를 이용해 주세요.
 
-        ‘캐릭터’에서 함께할 친구를 고르세요. 우사기를 더블 클릭하면 선글라스를 써요. ‘책상 색상’은 캐릭터마다 따로 기억해요.
+        ‘캐릭터’에서 함께할 친구를 고르세요. 우사기는 스크롤하면 둥근 분홍 안경을 쓰고, 더블 클릭하면 선글라스를 써요. ‘책상 색상’은 캐릭터마다 따로 기억해요.
 
         기본 모드에서는 키 입력 횟수만 확인해요. 누른 키 위치까지 보려면 ‘실제 키 위치 표시’를 켜고 시스템 설정의 개인정보 보호 및 보안 → 입력 모니터링에서 허용해 주세요.
         """

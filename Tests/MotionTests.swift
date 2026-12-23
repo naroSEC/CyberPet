@@ -4,6 +4,7 @@ import Foundation
 enum MotionTests {
     static func main() {
         let screen = CGRect(x: -1400, y: -200, width: 1400, height: 950)
+        checkParkedGaze(in: screen)
         let center = CGPoint(x: screen.midX, y: screen.midY)
         let neutral = InputSample(pointer: center)
         var motion = PetMotion()
@@ -58,9 +59,9 @@ enum MotionTests {
 
         tick(.init(pointer: center, scrollEvents: 1))
         tick(neutral, frames: 35)
-        precondition(motion.pose.spirals == 1 && motion.pose.roll == 0)
+        precondition(motion.pose.roundGlasses == 1 && motion.pose.roll == 0)
         tick(neutral, frames: 42)
-        precondition(motion.pose.spirals == 0)
+        precondition(motion.pose.roundGlasses == 0)
         motion.pat(sunglasses: true)
         tick(neutral, frames: 12)
         precondition(motion.pose.shades == 1 && motion.pose.delight == 0)
@@ -85,5 +86,46 @@ enum MotionTests {
         }
         precondition(strokes.count > 10 && seenLeft && seenRight && seenWheel)
         print("Motion tests passed")
+    }
+
+    private static func checkParkedGaze(in screen: CGRect) {
+        let face = CGPoint(x: screen.maxX - 0.12 * screen.width, y: screen.minY + 0.17 * screen.height)
+        func gaze(_ pointer: CGPoint, fps: Int = 60, frames: Int = 30) -> CGPoint {
+            var motion = PetMotion()
+            for _ in 0..<frames {
+                motion.advance(dt: 1 / CGFloat(fps), input: .init(pointer: pointer), screen: screen, face: face)
+            }
+            return motion.pose.gaze
+        }
+
+        // Keep room to look farther left and up after the pointer reaches mid-screen.
+        let center = gaze(CGPoint(x: screen.midX, y: screen.midY))
+        let farCorner = CGPoint(x: screen.minX, y: screen.maxY)
+        let far = gaze(farCorner)
+        let near = gaze(CGPoint(x: screen.maxX, y: screen.minY))
+        precondition(gaze(face) == .zero)
+        precondition(center.x < -0.2 && center.y < -0.2)
+        precondition(far.x < center.x - 0.2 && far.y < center.y - 0.2)
+        precondition(far.x < -0.95 && far.y < -0.95 && near.x > 0.95 && near.y > 0.95)
+
+        // Compare the same 100 ms of motion before the eyes have fully settled.
+        let slow = gaze(farCorner, fps: 30, frames: 3)
+        let fast = gaze(farCorner, fps: 60, frames: 6)
+        precondition(abs(slow.x - fast.x) < 0.02 && abs(slow.y - fast.y) < 0.02)
+
+        var turn = PetMotion()
+        turn.advance(dt: 1/30, input: .init(pointer: farCorner), screen: screen, face: face)
+        precondition(turn.pose.eyes.x < turn.pose.gaze.x && turn.pose.gaze.x < 0)
+        precondition(turn.pose.eyes.y < turn.pose.gaze.y && turn.pose.gaze.y < 0)
+
+        // The hand crosses to the new screen while the head keeps looking right.
+        let adjacent = screen.offsetBy(dx: screen.width, dy: 0)
+        let pointer = CGPoint(x: adjacent.minX + 2, y: face.y)
+        for _ in 0..<30 {
+            turn.advance(dt: 1/60, input: .init(pointer: pointer), screen: adjacent,
+                         face: face, faceScreen: screen)
+        }
+        precondition(turn.pose.gaze.x > 0.99 && turn.pose.mouse.x < -0.99)
+        precondition(abs(turn.pose.gaze.y) < 0.01)
     }
 }

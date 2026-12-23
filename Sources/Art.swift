@@ -78,6 +78,27 @@ final class PetArt {
     func group(_ draw: () -> Void) {
         g.saveGState(); draw(); g.restoreGState()
     }
+
+    // Pivot at the neck, keeping the shoulders planted behind the desk.
+    func turnHead(around neck: CGPoint, bounce: CGFloat) {
+        let tilt = 0.15 * p.gaze.x + 0.064 * p.sleep + 0.04 * p.delight * sin(p.time * 8)
+        // Chiikawa's wide-set ears rise farther on the outside of the tilt.
+        let topLimit: CGFloat = character == .chiikawa ? -7 + 36 * abs(tilt) : -6
+        let lift = max(topLimit, bounce + 5 * p.gaze.y)
+        g.translateBy(x: neck.x + 8 * p.gaze.x, y: neck.y + lift)
+        g.rotate(by: tilt)
+        g.translateBy(x: -neck.x, y: -neck.y)
+    }
+
+    // Slide the features across the rounded head, narrowing their spacing
+    // in profile. Keep glasses, cheeks and mouth on the same surface.
+    func turnFace(around center: CGPoint) {
+        let x = p.gaze.x, y = p.gaze.y
+        g.translateBy(x: center.x + 19 * x, y: center.y + 13 * y + 2 * p.sleep)
+        g.scaleBy(x: 1 - 0.10 * x * x, y: 1 - 0.045 * y * y)
+        g.translateBy(x: -center.x, y: -center.y)
+    }
+
     func clip(_ path: CGPath, _ draw: () -> Void) {
         group { g.addPath(path); g.clip(); draw() }
     }

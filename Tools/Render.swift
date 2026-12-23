@@ -53,6 +53,7 @@ enum Render {
         case "preview":
             var typing = PetPose()
             typing.gaze = CGPoint(x: -0.65, y: -0.5)
+            typing.eyes = typing.gaze
             typing.mouse = .init(x: -1, y: -1)
             typing.keyIndex = 30
             typing.key = KeyCap.all[30].rect.center
@@ -72,7 +73,7 @@ enum Render {
                 save(frame(width: 420, character: character, pose: .init(sleep: 1)), prefix + "sleep")
                 if character == .usagi {
                     save(frame(width: 420, character: character, pose: .init(shades: 1)), prefix + "shades")
-                    save(frame(width: 420, character: character, pose: .init(roll: 1, spirals: 1)), prefix + "scroll")
+                    save(frame(width: 420, character: character, pose: .init(roll: 1, roundGlasses: 1)), prefix + "scroll")
                     save(frame(width: 420, character: character, pose: .init(sleep: 0.5)), prefix + "doze")
                 }
             }

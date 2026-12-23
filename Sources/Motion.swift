@@ -19,6 +19,18 @@ enum PetCharacter: Int, CaseIterable {
 
     var canvasSize: CGSize { CGSize(width: 420, height: self == .usagi ? 402 : 345) }
 
+    // Neutral eye midpoint in the artwork, converted to AppKit screen coordinates.
+    func eyePosition(in frame: CGRect) -> CGPoint {
+        let eyes: CGPoint
+        switch self {
+        case .chiikawa: eyes = CGPoint(x: 219, y: 113)
+        case .usagi: eyes = CGPoint(x: 204, y: 172)
+        case .puppy: eyes = CGPoint(x: 210, y: 144)
+        }
+        return CGPoint(x: frame.minX + eyes.x * frame.width / canvasSize.width,
+                       y: frame.maxY - eyes.y * frame.height / canvasSize.height)
+    }
+
     func themeName(_ theme: DeskTheme) -> String {
         guard theme == .apricot else { return theme.name }
         switch self {
@@ -79,6 +91,7 @@ struct KeyCap {
 struct PetPose {
     var time: CGFloat = 0
     var gaze = CGPoint.zero
+    var eyes = CGPoint.zero
     var mouse = CGPoint.zero
     var key = CGPoint(x: 290, y: 219)
     var facingKey = CGPoint(x: 301, y: 179)
@@ -94,7 +107,7 @@ struct PetPose {
     var sleep: CGFloat = 0
     var surprise: CGFloat = 0
     var shades: CGFloat = 0
-    var spirals: CGFloat = 0
+    var roundGlasses: CGFloat = 0
     var click: CGFloat { max(left, right) }
     var breath: CGFloat { sin(time * 2.45) * (1.8 + 1.3 * sleep) }
 }
@@ -123,25 +136,34 @@ struct PetMotion {
     private var smileTime: CGFloat = 0
     private var surpriseTime: CGFloat = 0
     private var shadesTime: CGFloat = 0
-    private var spinTime: CGFloat = 0
+    private var glassesTime: CGFloat = 0
 
-    // Keep the rotating lenses visible after even a single wheel notch,
-    // independently of the much briefer movement of the paw.
+    // A single wheel notch keeps the glasses visible after the paw settles.
     mutating func scroll() {
-        spinTime = 1.15
+        glassesTime = 1.15
         rollTime = 0.25
         quietTime = 0
     }
 
     mutating func pat(sunglasses: Bool = false) {
-        spinTime = 0
+        glassesTime = 0
         shadesTime = sunglasses ? 2.8 : 0
         smileTime = sunglasses ? 0 : 1.45
         quietTime = 0
     }
 
+    // A pet parked near a corner has much farther to look in one direction.
+    // Use that side's full travel, with a minimum span to avoid jitter at an edge.
+    private static func direction(_ pointer: CGFloat, from eye: CGFloat,
+                                  minEdge: CGFloat, maxEdge: CGFloat) -> CGFloat {
+        let distance = pointer - eye
+        let span = distance < 0 ? eye - minEdge : maxEdge - eye
+        let u = max(-1, min(1, distance / max(1, span, (maxEdge - minEdge) * 0.1)))
+        return u * (1.4 - 0.4 * abs(u))
+    }
+
     mutating func advance(dt: CGFloat, input: InputSample, screen: CGRect,
-                          face: CGPoint? = nil, exactKey: Int? = nil) {
+                          face: CGPoint? = nil, faceScreen: CGRect? = nil, exactKey: Int? = nil) {
         let step = min(0.15, max(0, dt))
         pose.time += step
         let p = input.pointer
@@ -159,10 +181,16 @@ struct PetMotion {
         let mx = max(-1, min(1, (p.x - screen.midX) * 2 / w))
         let my = max(-1, min(1, (screen.midY - p.y) * 2 / h))
         let rest = 1 - pose.sleep
-        let gx = face.map { tanh((p.x - $0.x) / (w * 0.27)) } ?? mx
-        let gy = face.map { tanh(($0.y - p.y) / (h * 0.33)) } ?? my
-        let gazeSpeed = 1 - exp(-14 * step)
+        // Crossing to another display must not reset the head's range mid-turn.
+        let bounds = faceScreen ?? screen
+        let gx = face.map { Self.direction(p.x, from: $0.x, minEdge: bounds.minX, maxEdge: bounds.maxX) } ?? mx
+        let gy = face.map { -Self.direction(p.y, from: $0.y, minEdge: bounds.minY, maxEdge: bounds.maxY) } ?? my
+        // Eyes land first. The heavier head catches up, even on quick reversals.
+        let eyeSpeed = 1 - exp(-36 * step)
+        let gazeSpeed = 1 - exp(-16 * step)
         let handSpeed = 1 - exp(-20 * step)
+        pose.eyes.x += (gx * rest - pose.eyes.x) * eyeSpeed
+        pose.eyes.y += (gy * rest - pose.eyes.y) * eyeSpeed
         pose.gaze.x += (gx * rest - pose.gaze.x) * gazeSpeed
         pose.gaze.y += (gy * rest - pose.gaze.y) * gazeSpeed
         pose.mouse.x += (mx * rest - pose.mouse.x) * handSpeed
@@ -171,10 +199,10 @@ struct PetMotion {
         leftTime = input.leftClicks > 0 || input.leftDown ? 0.16 : max(0, leftTime - step)
         rightTime = input.rightClicks > 0 || input.rightDown ? 0.17 : max(0, rightTime - step)
         rollTime = input.otherClicks > 0 || input.otherDown ? 0.25 : max(0, rollTime - step)
-        spinTime = max(0, spinTime - step)
+        glassesTime = max(0, glassesTime - step)
         if input.scrollEvents > 0 { scroll() }
-        if input.keyPresses > 0 { spinTime = min(spinTime, 0.22) }
-        pose.spirals = ease(spinTime / 0.26)
+        if input.keyPresses > 0 { glassesTime = min(glassesTime, 0.22) }
+        pose.roundGlasses = ease(glassesTime / 0.26)
         pose.left = ease(leftTime / 0.11)
         pose.right = ease(rightTime / 0.11)
         pose.roll = ease(rollTime / 0.17)
